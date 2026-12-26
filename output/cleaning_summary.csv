@@ -1,0 +1,12 @@
+Metric,Value
+Raw rows,340249
+Exact duplicates,1133
+Additional duplicates,2569
+Total duplicates removed,3702
+Raw UTC rows,102224
+City spellings corrected,102281
+Test orders removed,900
+Cancelled orders,8661
+Refund records,10005
+Unmatched refunds,0
+Cleaned delivered orders,316981

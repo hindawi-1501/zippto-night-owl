@@ -1,0 +1,149 @@
+Question Number,Question,Answer,SQL Query
+1,Total cleaned delivered orders," delivered_orders
+           316981","-- Q1: Total cleaned delivered orders
+SELECT COUNT(*) AS delivered_orders
+FROM cleaned_orders;"
+2,"Net GMV by city, ranked","     city     net_gmv  rank
+Bengaluru 32123771.74     1
+   Mumbai 29164027.49     2
+ Gurugram 17017372.66     3
+Hyderabad 16815852.52     4","-- Q2: Net GMV by city, ranked
+SELECT city,
+       ROUND(SUM(net_gmv), 2) AS net_gmv,
+       RANK() OVER (ORDER BY SUM(net_gmv) DESC) AS rank
+FROM launch_orders
+GROUP BY city
+ORDER BY rank;"
+3,Night order share percentage," night_order_percentage
+                  16.89","-- Q3: Percentage of night orders
+SELECT ROUND(
+    100.0 * COUNT(*) FILTER (WHERE hour_band = 'Night')
+    / COUNT(*), 2
+) AS night_order_percentage
+FROM launch_orders;"
+4,Average order value by hour band,"hour_band  average_order_value
+    Night               475.08
+      Day               575.30","-- Q4: Average order value
+SELECT hour_band,
+       ROUND(AVG(gmv), 2) AS average_order_value
+FROM launch_orders
+GROUP BY hour_band;"
+5,On-time delivery percentage,"hour_band  on_time_percentage
+      Day               66.58
+    Night               80.31","-- Q5: On-time delivery percentage
+SELECT hour_band,
+       ROUND(100.0 * AVG(CAST(on_time AS INTEGER)), 2)
+       AS on_time_percentage
+FROM launch_orders
+GROUP BY hour_band;"
+6,Contribution margin per order,"hour_band  margin_per_order
+      Day             97.17
+    Night            -21.52","-- Q6: Contribution margin per order
+WITH margins AS (
+    SELECT hour_band,
+           COUNT(*) AS orders,
+           SUM(contribution_margin) AS margin
+    FROM launch_orders
+    GROUP BY hour_band
+)
+SELECT hour_band,
+       ROUND(
+           (margin - CASE WHEN hour_band = 'Night'
+               THEN (
+                   SELECT COALESCE(SUM(night_store_cost), 0)
+                   FROM store_nights
+                   WHERE night_order_count = 0
+               )
+               ELSE 0 END) / orders, 2
+       ) AS margin_per_order
+FROM margins;"
+7,Worst night profitability city,"     city  margin_per_order
+Hyderabad            -52.14","-- Q7: Worst night margin city
+WITH city_margins AS (
+    SELECT city,
+           COUNT(*) AS orders,
+           SUM(contribution_margin) AS margin
+    FROM launch_orders
+    WHERE hour_band = 'Night'
+    GROUP BY city
+),
+empty_costs AS (
+    SELECT city, SUM(night_store_cost) AS cost
+    FROM store_nights
+    WHERE night_order_count = 0
+    GROUP BY city
+)
+SELECT m.city,
+       ROUND((m.margin - COALESCE(e.cost, 0))
+       / m.orders, 2) AS margin_per_order
+FROM city_margins m
+LEFT JOIN empty_costs e ON m.city = e.city
+ORDER BY margin_per_order
+LIMIT 1;"
+8,Night repeat rate," night_repeat_percentage
+                   85.72","-- Q8: Night repeat rate
+WITH customer_orders AS (
+    SELECT customer_id, COUNT(*) AS night_orders
+    FROM launch_orders
+    WHERE hour_band = 'Night'
+    GROUP BY customer_id
+)
+SELECT ROUND(
+    100.0 * COUNT(*) FILTER (WHERE night_orders >= 2)
+    / COUNT(*), 2
+) AS night_repeat_percentage
+FROM customer_orders;"
+9,Refund rate by hour band,"hour_band  refund_percentage
+    Night               2.72
+      Day               1.81","-- Q9: Refund rate
+SELECT hour_band,
+       ROUND(100.0 * SUM(refund_amount)
+       / SUM(gmv), 2) AS refund_percentage
+FROM launch_orders
+GROUP BY hour_band;"
+10,Duplicate rows removed," duplicates_removed
+               3702","-- Q10: Duplicate rows removed
+SELECT CAST(Value AS BIGINT) AS duplicates_removed
+FROM cleaning_summary
+WHERE Metric = 'Total duplicates removed';"
+11,Raw UTC timestamp rows," utc_rows
+   102224","-- Q11: Raw UTC rows
+SELECT COUNT(*) AS utc_rows
+FROM raw_orders
+WHERE ends_with(created_at, 'Z');"
+12,Experiment frequency and lift," free_users  control_users  free_frequency  control_frequency  lift_percentage
+      21098          20902        0.746706           0.650129            14.85","-- Q12: Experiment frequency and lift
+WITH user_orders AS (
+    SELECT a.customer_id,
+           a.experiment_group,
+           COUNT(o.order_id) AS night_orders
+    FROM assignments a
+    LEFT JOIN launch_orders o
+        ON a.customer_id = o.customer_id
+        AND o.hour_band = 'Night'
+    GROUP BY a.customer_id, a.experiment_group
+),
+group_stats AS (
+    SELECT experiment_group,
+           COUNT(*) AS assigned_users,
+           SUM(night_orders) AS night_orders,
+           AVG(night_orders) AS orders_per_user
+    FROM user_orders
+    GROUP BY experiment_group
+)
+SELECT
+    MAX(CASE WHEN experiment_group = 'free_delivery'
+        THEN assigned_users END) AS free_users,
+    MAX(CASE WHEN experiment_group = 'control'
+        THEN assigned_users END) AS control_users,
+    ROUND(MAX(CASE WHEN experiment_group = 'free_delivery'
+        THEN orders_per_user END), 6) AS free_frequency,
+    ROUND(MAX(CASE WHEN experiment_group = 'control'
+        THEN orders_per_user END), 6) AS control_frequency,
+    ROUND(100.0 * (
+        MAX(CASE WHEN experiment_group = 'free_delivery'
+            THEN orders_per_user END)
+        / MAX(CASE WHEN experiment_group = 'control'
+            THEN orders_per_user END) - 1
+    ), 2) AS lift_percentage
+FROM group_stats;"

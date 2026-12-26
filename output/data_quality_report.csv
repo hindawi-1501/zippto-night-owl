@@ -1,0 +1,8 @@
+Issue,Before,After,Rows affected,Fix
+Exact duplicates,340249,339116,1133,Removed identical rows
+City spelling issues,102281,0,102281,Standardized city names
+UTC timestamps,102044,0,102044,Converted UTC timestamps to IST
+Remaining duplicate orders,339116,336547,2569,Removed duplicates after city and time normalization
+Test orders,336547,335647,900,Excluded test transactions
+Cancelled orders,8661,0,8661,Excluded cancelled orders
+Separate refund rows,10005,0,10005,Linked refunds to original delivered orders
