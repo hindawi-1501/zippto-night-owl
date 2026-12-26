@@ -1,4 +1,4 @@
-
+﻿
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -234,13 +234,13 @@ def money(value):
 c1, c2, c3, c4 = st.columns(4)
 
 c1.metric("Delivered Orders", f"{total_orders:,}")
-c2.metric("Net GMV", money(net_gmv))
+c2.metric("Net GMV", f"\u20b9{net_gmv/10000000:.2f} Cr", help=money(net_gmv))
 c3.metric("Average Order Value", money(aov))
 c4.metric("Margin / Order", money(margin_per_order))
 
 c5, c6, c7, c8 = st.columns(4)
 
-c5.metric("Total Contribution", money(total_margin))
+c5.metric("Total Contribution", f"\u20b9{total_margin/10000000:.2f} Cr", help=money(total_margin))
 c6.metric("On-time Delivery", f"{on_time:.2f}%")
 
 c7.metric(
@@ -309,7 +309,6 @@ with tab1:
         st.plotly_chart(fig, use_container_width=True)
 
     with right:
-
         fig = px.bar(
             band_summary,
             x="hour_band",
@@ -317,11 +316,16 @@ with tab1:
             color="hour_band",
             title="Contribution Margin per Order",
             text_auto=".2f",
+            labels={
+                "hour_band": "Delivery Period",
+                "margin_per_order": "Margin per Order (₹)"
+            },
             color_discrete_map={
                 "Day": "#10B981",
                 "Night": "#6366F1"
             }
         )
+        
 
         fig.add_hline(y=0)
 
@@ -339,13 +343,32 @@ with tab1:
         x="date",
         y="orders",
         color="hour_band",
-        title="Daily Order Trends"
+        title="Daily Order Trends", labels={"date": "Date", "orders": "Total Orders", "hour_band": "Delivery Period"}
     )
 
     st.plotly_chart(fig, use_container_width=True)
 
     st.dataframe(
-        band_summary.round(2),
+        band_summary.style.format({
+            "orders": "{:,.0f}",
+            "net_gmv": "₹{:,.2f}",
+            "margin": "₹{:,.2f}",
+            "aov": "₹{:,.2f}",
+            "margin_per_order": "₹{:,.2f}"
+        }).map(
+            lambda v: "color: #ef4444" if v < 0
+            else "color: #10b981" if v > 0
+            else "",
+            subset=["margin", "margin_per_order"]
+        ),
+        column_config={
+            "hour_band": "Delivery Period",
+            "orders": "Total Orders",
+            "net_gmv": "Net GMV (₹)",
+            "margin": "Contribution Margin (₹)",
+            "aov": "Average Order Value (₹)",
+            "margin_per_order": "Margin per Order (₹)"
+        },
         use_container_width=True,
         hide_index=True
     )
@@ -402,7 +425,7 @@ with tab2:
         color="hour_band",
         barmode="group",
         text_auto=".2f",
-        title="City-wise Contribution per Order"
+        title="City-wise Contribution per Order", labels={"city": "City", "hour_band": "Delivery Period", "margin_per_order": "Margin per Order (Rs.)"}
     )
 
     fig.add_hline(y=0)
@@ -410,7 +433,7 @@ with tab2:
     st.plotly_chart(fig, use_container_width=True)
 
     st.dataframe(
-        city_summary.round(2),
+        city_summary.round(2).rename(columns={"city": "City", "hour_band": "Delivery Period", "orders": "Total Orders", "net_gmv": "Net GMV (Rs.)", "margin": "Contribution Margin (Rs.)", "aov": "Average Order Value (Rs.)", "on_time": "On-time Delivery (%)", "margin_per_order": "Margin per Order (Rs.)"}),
         use_container_width=True,
         hide_index=True
     )
@@ -464,7 +487,7 @@ with tab2:
     st.markdown("#### Store-level drill-down")
 
     st.dataframe(
-        store_summary.round(2),
+        store_summary.round(2).rename(columns={"store_id": "Store ID", "hour_band": "Delivery Period", "orders": "Total Orders", "net_gmv": "Net GMV (Rs.)", "margin": "Contribution Margin (Rs.)", "margin_per_order": "Margin per Order (Rs.)"}),
         use_container_width=True,
         hide_index=True
     )
@@ -494,7 +517,7 @@ with tab3:
         x="hour",
         y="orders",
         color="hour_band",
-        title="Orders by Hour of Day"
+        title="Orders by Hour of Day", labels={"hour": "Hour of Day (IST)", "orders": "Total Orders", "hour_band": "Delivery Period"}
     )
 
     fig.update_xaxes(dtick=1)
@@ -506,7 +529,7 @@ with tab3:
         x="hour",
         y="margin_per_order",
         markers=True,
-        title="Allocated Contribution Margin per Order"
+        title="Allocated Contribution Margin per Order", labels={"hour": "Hour of Day (IST)", "margin_per_order": "Margin per Order (Rs.)"}
     )
 
     fig.add_hline(y=0)
@@ -530,7 +553,7 @@ with tab3:
 
     fig = px.imshow(
         heatmap_data,
-        aspect="auto",
+        aspect="auto", labels={"x": "Hour of Day (IST)", "y": "City", "color": "Total Orders"},
         color_continuous_scale="Blues",
         title="City × Hour Demand Heatmap"
     )
@@ -715,3 +738,8 @@ st.markdown("""
     <p>Decision Support Dashboard</p>
 </div>
 """, unsafe_allow_html=True)
+
+
+
+
+
