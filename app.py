@@ -3,7 +3,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from pathlib import Path
-
+from prepare_data import prepare_data
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 OUTPUT = BASE / "output"
@@ -29,6 +29,8 @@ st.markdown("""
 
 @st.cache_data
 def load_data():
+
+    prepare_data()
 
     orders = pd.read_csv(
         OUTPUT / "orders_with_margin.csv"
